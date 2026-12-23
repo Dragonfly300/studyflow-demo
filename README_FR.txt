@@ -1,34 +1,44 @@
-STUDYFLOW 3.0 — MISE À JOUR AVEC COMPTES ET SYNCHRONISATION SUPABASE
+STUDYFLOW — AJOUT « APERÇU PREMIUM » POUR LA DÉMO
+==================================================
 
-CONTENU
-- index.html : interface de l’application
-- app.js : tâches, examens, focus, stockage local, authentification et synchronisation
-- styles.css : apparence
-- supabase-config.js : emplacement des deux valeurs publiques Supabase
-- service-worker.js : cache PWA version 3
-- manifest.webmanifest et dossier icons : installation mobile
+Ce module ajoute à l'accueil quatre cartes de fonctionnalités futures, verrouillées dans la démo :
+- Planning intelligent
+- Statistiques avancées
+- Fiches de révision
+- Modèles de planning
 
-AVANT LA PUBLICATION
-1. Décompresse studyflow-v3.zip sur ton ordinateur.
-2. Ouvre supabase-config.js avec un éditeur de texte.
-3. Remplace COLLER_ICI_LE_PROJECT_URL par le Project URL Supabase.
-4. Remplace COLLER_ICI_LA_PUBLISHABLE_KEY par la Publishable key Supabase.
-5. Enregistre le fichier.
-6. Téléverse le contenu du dossier à la racine du dépôt GitHub Pages, en remplaçant les anciens fichiers.
+Un clic sur « Voir l'aperçu » ouvre une fenêtre expliquant la fonction. Aucun paiement, aucune collecte d'adresse e-mail et aucun déverrouillage n'est activé.
 
-SÉCURITÉ
-- Seules l’URL du projet et la Publishable key sont prévues dans le navigateur.
-- Ne mets JAMAIS de Secret key, service_role, mot de passe de base de données ou clé privée dans supabase-config.js ou GitHub.
-- La table attendue est public.studyflow_user_data avec les politiques RLS déjà créées.
-- N’ouvre pas les accès anon à cette table.
+IMPORTANT
+---------
+Cette modification est une présentation visuelle. Les cartes ne constituent pas une protection de fonctionnalités ni un système d'abonnement. Les fonctions réelles devront être développées et, si elles sont payantes, leurs droits d'accès devront être contrôlés côté serveur avant le lancement commercial.
 
-FONCTIONNEMENT
-- Sans connexion : données locales dans ce navigateur.
-- Première connexion : les anciennes données locales sont migrées vers le compte (fusion par identifiant si un espace cloud existe déjà).
-- Avec un compte : sauvegarde cloud après les changements et vérification des mises à jour sur les autres appareils environ toutes les 30 secondes / au retour sur l’application.
-- Déconnexion : les données du compte restent dans son espace local propre et ne sont pas montrées à l’utilisateur déconnecté.
+INSTALLATION SUR LE DÉPÔT GITHUB EXISTANT
+----------------------------------------
+1. Télécharge et extrais l'archive.
+2. Dans ton dépôt GitHub studyflow-demo, clique sur Add file > Upload files.
+3. Ajoute premium-preview.js à la racine du dépôt.
+4. Remplace service-worker.js par celui fourni dans cette archive.
+5. Ouvre index.html dans GitHub, puis clique sur Edit (icône crayon).
+6. Repère les deux dernières balises script, actuellement proches de la fin :
 
-LIMITES DE LA BÊTA
-- La synchronisation est une synchronisation du document JSON entier, avec une politique simple de dernière sauvegarde. Évite de modifier le même élément simultanément sur plusieurs appareils.
-- La confirmation d’adresse e-mail dépend du réglage Supabase et du service e-mail de ton projet. Pour les tests, vérifie que l’e-mail de confirmation est bien reçu.
-- Teste d’abord avec un compte de test et des données fictives.
+   <script src="./app.js" defer></script>
+
+7. Ajoute juste après cette ligne :
+
+   <script src="./premium-preview.js" defer></script>
+
+8. Enregistre avec Commit changes.
+9. Attends le déploiement GitHub Pages, puis ferme complètement StudyFlow sur le téléphone et rouvre le site.
+10. Si l'ancienne version reste affichée, recharge le site. Le service worker fourni utilise un nouveau nom de cache pour forcer la mise à jour des ressources.
+
+CONSEIL
+-------
+Ne modifie pas supabase-config.js et ne remplace pas la configuration Supabase. Ne partage jamais de clé secrète ou service_role.
+
+Après publication, vérifie :
+- que la section « Découvre le futur de StudyFlow » apparaît sous le tableau de bord ;
+- que les quatre cartes s'affichent sur mobile et ordinateur ;
+- que « Voir l'aperçu » ouvre une fenêtre ;
+- que le bouton « J'ai compris » ferme cette fenêtre ;
+- que les tâches, examens, compte et synchronisation fonctionnent toujours.
