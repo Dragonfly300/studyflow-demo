@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#7566b8">
+  <meta name="description" content="StudyFlow — une démo simple pour organiser ses devoirs, ses examens et ses séances de concentration.">
+  <title>StudyFlow — Démo</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#accueil" aria-label="StudyFlow accueil">
+        <span class="brand-mark">S</span>
+        <span><strong>studyflow</strong><small>ORGANISE TES ÉTUDES</small></span>
+      </a>
+      <nav class="side-nav" aria-label="Navigation principale">
+        <button class="nav-item active" data-view="accueil"><span>⌂</span>Vue d'ensemble</button>
+        <button class="nav-item" data-view="taches"><span>☷</span>Mes tâches</button>
+        <button class="nav-item" data-view="examens"><span>▦</span>Examens</button>
+        <button class="nav-item" data-view="focus"><span>◷</span>Mode focus</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="demo-note"><span class="dot"></span><span>Version démo</span></div>
+        <p>Tes données restent dans ce navigateur. Aucun compte n'est nécessaire.</p>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">S</span><strong>studyflow</strong></div>
+        <div class="topbar-right"><span class="today-label" id="todayLabel"></span><span class="avatar">É</span></div>
+      </header>
+
+      <section class="view active" id="view-accueil">
+        <div class="welcome-row">
+          <div><p class="eyebrow">TON ESPACE DE TRAVAIL</p><h1>Bonjour ! <span class="wave">✦</span></h1><p class="subtitle">Un petit pas après l'autre. Organise ta journée sereinement.</p></div>
+          <button class="primary-button" data-action="open-task">＋ Ajouter une tâche</button>
+        </div>
+        <div class="stats-grid">
+          <article class="stat-card lilac"><div class="stat-icon">☷</div><p>Tâches à faire</p><strong id="statTodo">0</strong><small>À terminer</small></article>
+          <article class="stat-card mint"><div class="stat-icon">✓</div><p>Tâches terminées</p><strong id="statDone">0</strong><small>Bravo pour tes efforts</small></article>
+          <article class="stat-card peach"><div class="stat-icon">▦</div><p>Examens à venir</p><strong id="statExams">0</strong><small>Dates enregistrées</small></article>
+          <article class="stat-card sky"><div class="stat-icon">✧</div><p>Progression</p><strong id="statProgress">0%</strong><small>Sur tes tâches</small></article>
+        </div>
+        <div class="content-grid">
+          <article class="panel task-panel">
+            <div class="panel-heading"><div><p class="eyebrow">À NE PAS OUBLIER</p><h2>Prochaines tâches</h2></div><button class="text-button" data-view-link="taches">Tout voir →</button></div>
+            <div id="homeTaskList" class="task-list"></div>
+          </article>
+          <article class="panel progress-panel">
+            <div class="panel-heading"><div><p class="eyebrow">TON RYTHME</p><h2>Cette semaine</h2></div><span class="soft-icon">✦</span></div>
+            <div class="progress-ring-wrap"><div class="progress-ring" id="progressRing"><div><strong id="ringPercent">0%</strong><span>accompli</span></div></div></div>
+            <p class="progress-caption" id="progressCaption">Ajoute une tâche pour commencer.</p>
+            <div class="mini-legend"><span><i class="legend-dot done-dot"></i>Terminées</span><span><i class="legend-dot todo-dot"></i>À faire</span></div>
+          </article>
+        </div>
+        <article class="quote-card"><span class="quote-star">✳</span><div><strong>Rappelle-toi</strong><p>La régularité compte plus que la perfection. Prévois des pauses et avance à ton rythme.</p></div></article>
+      </section>
+
+      <section class="view" id="view-taches">
+        <div class="page-heading"><div><p class="eyebrow">GARDE LE CAP</p><h1>Mes tâches</h1><p class="subtitle">Note ce que tu dois faire et avance étape par étape.</p></div><button class="primary-button" data-action="open-task">＋ Nouvelle tâche</button></div>
+        <div class="filter-row"><button class="filter-chip selected" data-filter="Toutes">Toutes</button><button class="filter-chip" data-filter="À faire">À faire</button><button class="filter-chip" data-filter="Terminées">Terminées</button></div>
+        <article class="panel"><div id="allTaskList" class="task-list large-list"></div></article>
+      </section>
+
+      <section class="view" id="view-examens">
+        <div class="page-heading"><div><p class="eyebrow">ANTICIPE SANS STRESS</p><h1>Mes examens</h1><p class="subtitle">Garde les dates importantes et les matières au même endroit.</p></div><button class="primary-button" data-action="open-exam">＋ Ajouter un examen</button></div>
+        <div id="examList" class="exam-grid"></div>
+      </section>
+
+      <section class="view" id="view-focus">
+        <div class="page-heading"><div><p class="eyebrow">UNE CHOSE À LA FOIS</p><h1>Mode focus</h1><p class="subtitle">Choisis une durée, éloigne les distractions et commence.</p></div></div>
+        <article class="focus-card panel">
+          <div class="focus-badge">✦ TEMPS POUR TOI</div>
+          <h2 id="focusLabel">Concentration</h2>
+          <div class="timer" id="timerDisplay" role="timer" aria-live="off">25:00</div>
+          <div class="timer-presets"><button class="preset active" data-minutes="25">25 min</button><button class="preset" data-minutes="15">15 min</button><button class="preset" data-minutes="5">5 min</button></div>
+          <div class="timer-actions"><button class="primary-button" id="timerStart">Démarrer</button><button class="secondary-button" id="timerReset">Réinitialiser</button></div>
+          <p class="focus-hint" id="focusHint">Commence par une petite session. Tu peux faire une pause quand tu en as besoin.</p>
+        </article>
+      </section>
+
+      <footer class="footer"><span>StudyFlow · Démo personnelle</span><button id="exportData" class="text-button">Exporter mes données</button><button id="resetData" class="text-button danger-text">Réinitialiser la démo</button></footer>
+    </main>
+  </div>
+
+  <nav class="mobile-nav" aria-label="Navigation mobile">
+    <button class="active" data-view="accueil"><span>⌂</span><small>Accueil</small></button>
+    <button data-view="taches"><span>☷</span><small>Tâches</small></button>
+    <button data-view="examens"><span>▦</span><small>Examens</small></button>
+    <button data-view="focus"><span>◷</span><small>Focus</small></button>
+  </nav>
+
+  <dialog id="taskDialog" class="modal">
+    <form id="taskForm" method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">PLANIFIER</p><h2>Ajouter une tâche</h2></div><button type="button" class="close-button" data-close="taskDialog" aria-label="Fermer">×</button></div>
+      <label for="taskTitle">Que dois-tu faire ?</label><input id="taskTitle" maxlength="90" required placeholder="Ex. Réviser le chapitre 3">
+      <div class="form-row"><div><label for="taskSubject">Matière</label><input id="taskSubject" maxlength="40" placeholder="Ex. Mathématiques"></div><div><label for="taskDate">Date</label><input id="taskDate" type="date"></div></div>
+      <div class="form-row"><div><label for="taskPriority">Priorité</label><select id="taskPriority"><option>Normale</option><option>Haute</option><option>Basse</option></select></div><div><label for="taskDuration">Durée estimée (min)</label><input id="taskDuration" type="number" min="5" max="600" value="30"></div></div>
+      <div class="modal-actions"><button type="button" class="secondary-button" data-close="taskDialog">Annuler</button><button type="submit" class="primary-button">Enregistrer</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="examDialog" class="modal">
+    <form id="examForm" method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">GARDER EN VUE</p><h2>Ajouter un examen</h2></div><button type="button" class="close-button" data-close="examDialog" aria-label="Fermer">×</button></div>
+      <label for="examSubject">Matière</label><input id="examSubject" maxlength="50" required placeholder="Ex. Histoire">
+      <label for="examDate">Date de l'examen</label><input id="examDate" type="date" required>
+      <label for="examNotes">Chapitres ou notes (facultatif)</label><textarea id="examNotes" rows="3" maxlength="250" placeholder="Ex. Chapitres 2 à 5"></textarea>
+      <div class="modal-actions"><button type="button" class="secondary-button" data-close="examDialog">Annuler</button><button type="submit" class="primary-button">Enregistrer</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js" defer></script>
+</body>
+</html>
