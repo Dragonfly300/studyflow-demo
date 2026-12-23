@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#7566b8">
-  <meta name="description" content="StudyFlow — une démo simple pour organiser ses devoirs, ses examens et ses séances de concentration.">
-  <title>StudyFlow — Démo</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="StudyFlow 2.0 — organise tes tâches, tes examens et tes séances de concentration.">
+  <title>StudyFlow 2.0 — Organisateur d’études</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -23,17 +24,18 @@
         <button class="nav-item" data-view="taches"><span>☷</span>Mes tâches</button>
         <button class="nav-item" data-view="examens"><span>▦</span>Examens</button>
         <button class="nav-item" data-view="focus"><span>◷</span>Mode focus</button>
+        <button class="nav-item" data-view="parametres"><span>⚙</span>Paramètres</button>
       </nav>
       <div class="sidebar-bottom">
-        <div class="demo-note"><span class="dot"></span><span>Version démo</span></div>
-        <p>Tes données restent dans ce navigateur. Aucun compte n'est nécessaire.</p>
+        <div class="demo-note"><span class="dot"></span><span>Version bêta 2.0</span></div>
+        <p>Tes données restent sur cet appareil. Aucun compte ni paiement n’est nécessaire.</p>
       </div>
     </aside>
 
     <main class="main-content">
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">S</span><strong>studyflow</strong></div>
-        <div class="topbar-right"><span class="today-label" id="todayLabel"></span><span class="avatar">É</span></div>
+        <div class="topbar-right"><button class="icon-button" id="themeToggle" type="button" aria-label="Activer le thème sombre" title="Changer de thème">◐</button><span class="today-label" id="todayLabel"></span><span class="avatar">S</span></div>
       </header>
 
       <section class="view active" id="view-accueil">
@@ -60,6 +62,7 @@
           </article>
         </div>
         <article class="quote-card"><span class="quote-star">✳</span><div><strong>Rappelle-toi</strong><p>La régularité compte plus que la perfection. Prévois des pauses et avance à ton rythme.</p></div></article>
+        <article class="panel weekly-panel"><div class="panel-heading"><div><p class="eyebrow">TES 7 DERNIERS JOURS</p><h2>Ton activité récente</h2></div><span class="soft-icon">↗</span></div><div id="weeklyActivity" class="weekly-activity"></div><p class="small-note" id="weeklyCaption">Termine une tâche pour commencer à voir ton activité.</p></article>
       </section>
 
       <section class="view" id="view-taches">
@@ -84,8 +87,30 @@
           <p class="focus-hint" id="focusHint">Commence par une petite session. Tu peux faire une pause quand tu en as besoin.</p>
         </article>
       </section>
+      <section class="view" id="view-parametres">
+        <div class="page-heading"><div><p class="eyebrow">TON ESPACE, TES RÈGLES</p><h1>Paramètres</h1><p class="subtitle">Personnalise StudyFlow et garde une copie de tes données.</p></div></div>
+        <div class="settings-grid">
+          <article class="panel settings-card">
+            <div class="settings-icon">◐</div><div><h2>Apparence</h2><p>Choisis le thème qui te convient. Il sera mémorisé sur cet appareil.</p></div>
+            <div class="setting-control"><label for="themeSelect">Thème</label><select id="themeSelect"><option value="light">Clair</option><option value="dark">Sombre</option><option value="system">Comme l’appareil</option></select></div>
+          </article>
+          <article class="panel settings-card">
+            <div class="settings-icon">♧</div><div><h2>Rappels</h2><p>Reçois un rappel pour les tâches prévues aujourd’hui et les examens imminents. Les notifications fonctionnent lorsque StudyFlow et le navigateur prennent en charge leur affichage ; elles ne constituent pas une alarme garantie lorsque l’application est fermée.</p></div>
+            <div class="setting-control reminder-control"><div><strong id="reminderStatus">Rappels désactivés</strong><small id="notificationSupport">Autorisation du navigateur nécessaire.</small></div><button class="primary-button" id="enableReminders" type="button">Activer les rappels</button></div>
+          </article>
+          <article class="panel settings-card">
+            <div class="settings-icon">▤</div><div><h2>Sauvegarde</h2><p>Exporte une copie de tes tâches et examens. Tu peux aussi restaurer une sauvegarde StudyFlow JSON.</p></div>
+            <div class="backup-actions"><button class="primary-button" id="backupExport" type="button">Exporter une sauvegarde</button><label class="secondary-button file-button" for="backupImport">Importer une sauvegarde</label><input id="backupImport" type="file" accept=".json,application/json" hidden></div>
+            <small class="save-status" id="saveStatus">Sauvegarde locale activée sur cet appareil.</small>
+          </article>
+          <article class="panel settings-card privacy-card">
+            <div class="settings-icon">♧</div><div><h2>Confidentialité</h2><p>StudyFlow 2.0 ne crée pas de compte et n’envoie pas tes tâches à un serveur. Les données restent dans le stockage local de ton navigateur. Effacer les données du navigateur peut les supprimer : exporte régulièrement une sauvegarde.</p></div>
+          </article>
+        </div>
+      </section>
 
-      <footer class="footer"><span>StudyFlow · Démo personnelle</span><button id="exportData" class="text-button">Exporter mes données</button><button id="resetData" class="text-button danger-text">Réinitialiser la démo</button></footer>
+
+      <footer class="footer"><span>StudyFlow 2.0 · Version bêta</span><button id="exportData" class="text-button">Exporter mes données</button><button id="resetData" class="text-button danger-text">Réinitialiser la démo</button></footer>
     </main>
   </div>
 
@@ -94,6 +119,7 @@
     <button data-view="taches"><span>☷</span><small>Tâches</small></button>
     <button data-view="examens"><span>▦</span><small>Examens</small></button>
     <button data-view="focus"><span>◷</span><small>Focus</small></button>
+    <button data-view="parametres"><span>⚙</span><small>Réglages</small></button>
   </nav>
 
   <dialog id="taskDialog" class="modal">
