@@ -1,6 +1,5 @@
-const CACHE_NAME = 'studyflow-static-v3-1';
-
-const APP_FILES = [
+const CACHE_NAME = 'studyflow-static-v4-hotfix';
+const CORE_FILES = [
   './',
   './index.html',
   './styles.css',
@@ -11,47 +10,71 @@ const APP_FILES = [
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
+const NETWORK_FIRST_FILES = new Set([
+  'index.html', 'app.js', 'styles.css', 'premium-preview.js',
+  'supabase-config.js', 'manifest.webmanifest'
+]);
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)));
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(CORE_FILES);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(
-      keys.filter((key) => key.startsWith('studyflow') && key !== CACHE_NAME).map((key) => caches.delete(key))
-    ))
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter((key) => key.startsWith('studyflow') && key !== CACHE_NAME)
+      .map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
 
-  const pathname = new URL(event.request.url).pathname;
+  const pathname = url.pathname;
+  const fileName = pathname.split('/').pop() || 'index.html';
+  const networkFirst = request.mode === 'navigate' || NETWORK_FIRST_FILES.has(fileName);
 
-  // Always fetch the public Supabase configuration first so an updated URL/key is not trapped in cache.
-  if (pathname.endsWith('/supabase-config.js')) {
-    event.respondWith(
-      fetch(event.request).then((response) => {
-        if (response && response.ok) {
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, response.clone()));
-        }
+  if (networkFirst) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const freshRequest = new Request(request, { cache: 'no-store' });
+        const response = await fetch(freshRequest);
+        if (response && response.ok) await cache.put(request, response.clone());
         return response;
-      }).catch(() => caches.match(event.request))
-    );
+      } catch (error) {
+        const cached = await cache.match(request) || await cache.match('./index.html');
+        if (cached) return cached;
+        return new Response('StudyFlow est temporairement indisponible hors ligne.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      }
+    })());
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
-      if (response && response.ok) {
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, response.clone()));
-      }
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    try {
+      const response = await fetch(request);
+      if (response && response.ok) await cache.put(request, response.clone());
       return response;
-    }).catch(() => caches.match('./index.html')))
-  );
+    } catch (error) {
+      return new Response('', { status: 504, statusText: 'Gateway Timeout' });
+    }
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {

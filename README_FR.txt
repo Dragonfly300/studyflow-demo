@@ -1,44 +1,46 @@
-STUDYFLOW — AJOUT « APERÇU PREMIUM » POUR LA DÉMO
-==================================================
+STUDYFLOW — CORRECTIF DE NAVIGATION + APERÇU PREMIUM
+===================================================
 
-Ce module ajoute à l'accueil quatre cartes de fonctionnalités futures, verrouillées dans la démo :
-- Planning intelligent
-- Statistiques avancées
-- Fiches de révision
-- Modèles de planning
+Ce correctif :
+- remplace les écouteurs de navigation attachés un par un par une navigation déléguée,
+  plus robuste pour les boutons du menu latéral, du menu mobile et les liens internes ;
+- conserve les fonctionnalités existantes de StudyFlow ;
+- charge correctement le module d'aperçu Premium ;
+- remplace le cache uniquement-cache-first par une stratégie réseau d'abord pour
+  index.html, app.js, styles.css et les fichiers de configuration, afin d'éviter
+  de servir un mélange de versions anciennes et nouvelles.
 
-Un clic sur « Voir l'aperçu » ouvre une fenêtre expliquant la fonction. Aucun paiement, aucune collecte d'adresse e-mail et aucun déverrouillage n'est activé.
+INSTALLATION
+------------
+1. Télécharge et décompresse cette archive.
+2. Ouvre ton dépôt GitHub studyflow-demo.
+3. Ajoute/remplace à la racine ces quatre fichiers :
+   - index.html
+   - app.js
+   - service-worker.js
+   - premium-preview.js
+4. Fais un seul commit, par exemple :
+   StudyFlow hotfix: navigation and cache refresh
+5. Ne modifie PAS supabase-config.js, les tables Supabase, manifest.webmanifest,
+   styles.css ni les icônes.
+6. Attends la fin du déploiement GitHub Pages.
+7. Sur le téléphone, ferme StudyFlow complètement. Ouvre ensuite l'URL du site
+   dans le navigateur et recharge la page. Le service worker v4-hotfix téléchargera
+   les fichiers actualisés et supprimera les anciens caches StudyFlow.
+8. Réouvre l'application installée. Si l'ancienne version apparaît encore, supprime
+   le raccourci PWA, ouvre l'URL dans Chrome/Safari et ajoute-la de nouveau à l'écran
+   d'accueil après vérification. Ne vide pas les données du site : cela pourrait
+   effacer les données locales non synchronisées.
 
-IMPORTANT
----------
-Cette modification est une présentation visuelle. Les cartes ne constituent pas une protection de fonctionnalités ni un système d'abonnement. Les fonctions réelles devront être développées et, si elles sont payantes, leurs droits d'accès devront être contrôlés côté serveur avant le lancement commercial.
+TESTS
+-----
+- Les cinq boutons de navigation changent de page.
+- « Tout voir » ouvre la page des tâches.
+- Les boutons d'ajout ouvrent les formulaires.
+- Les quatre aperçus Premium ouvrent et ferment leur fenêtre.
+- Connexion Supabase, tâches, examens et sauvegarde restent opérationnels.
 
-INSTALLATION SUR LE DÉPÔT GITHUB EXISTANT
-----------------------------------------
-1. Télécharge et extrais l'archive.
-2. Dans ton dépôt GitHub studyflow-demo, clique sur Add file > Upload files.
-3. Ajoute premium-preview.js à la racine du dépôt.
-4. Remplace service-worker.js par celui fourni dans cette archive.
-5. Ouvre index.html dans GitHub, puis clique sur Edit (icône crayon).
-6. Repère les deux dernières balises script, actuellement proches de la fin :
-
-   <script src="./app.js" defer></script>
-
-7. Ajoute juste après cette ligne :
-
-   <script src="./premium-preview.js" defer></script>
-
-8. Enregistre avec Commit changes.
-9. Attends le déploiement GitHub Pages, puis ferme complètement StudyFlow sur le téléphone et rouvre le site.
-10. Si l'ancienne version reste affichée, recharge le site. Le service worker fourni utilise un nouveau nom de cache pour forcer la mise à jour des ressources.
-
-CONSEIL
--------
-Ne modifie pas supabase-config.js et ne remplace pas la configuration Supabase. Ne partage jamais de clé secrète ou service_role.
-
-Après publication, vérifie :
-- que la section « Découvre le futur de StudyFlow » apparaît sous le tableau de bord ;
-- que les quatre cartes s'affichent sur mobile et ordinateur ;
-- que « Voir l'aperçu » ouvre une fenêtre ;
-- que le bouton « J'ai compris » ferme cette fenêtre ;
-- que les tâches, examens, compte et synchronisation fonctionnent toujours.
+SÉCURITÉ
+--------
+Le correctif ne change ni les clés Supabase ni les règles RLS. Ne publie jamais
+une clé secrète/service_role ou un mot de passe.

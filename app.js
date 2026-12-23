@@ -10,6 +10,19 @@ const REMINDER_KEY = 'studyflow-reminders-v2';
 const REMINDER_LOG_KEY = 'studyflow-reminder-log-v2';
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+// Navigation is delegated at document level so it keeps working if sections are
+// re-rendered or additional demo modules are loaded after the main application.
+const VALID_VIEWS = new Set(['accueil', 'taches', 'examens', 'focus', 'parametres']);
+document.addEventListener('click', (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  const control = target?.closest('[data-view], [data-view-link]');
+  if (!control) return;
+  const view = control.dataset.view || control.dataset.viewLink;
+  if (!VALID_VIEWS.has(view)) return;
+  switchView(view);
+});
+
 const makeId = () => (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function')
   ? globalThis.crypto.randomUUID()
   : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -110,8 +123,14 @@ function daysUntil(value) {
   return Math.round((target - now) / 86400000);
 }
 function switchView(view) {
+  if (!VALID_VIEWS.has(view) || !document.getElementById(`view-${view}`)) return;
   $$('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`));
-  $$('[data-view]').forEach((el) => el.classList.toggle('active', el.dataset.view === view));
+  $$('[data-view]').forEach((el) => {
+    const active = el.dataset.view === view;
+    el.classList.toggle('active', active);
+    if (active) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  });
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (view === 'parametres') updateSettingsUI();
 }
@@ -172,9 +191,7 @@ function renderExams() {
 }
 function renderAll() { renderTasks(); renderExams(); }
 
-// Navigation and dialogs
-$$('[data-view]').forEach((button) => button.addEventListener('click', () => switchView(button.dataset.view)));
-$$('[data-view-link]').forEach((button) => button.addEventListener('click', () => switchView(button.dataset.viewLink)));
+// Dialogs. Navigation is handled by the delegated listener near the top of this file.
 $$('[data-action="open-task"]').forEach((button) => button.addEventListener('click', () => $('#taskDialog').showModal()));
 $$('[data-action="open-exam"]').forEach((button) => button.addEventListener('click', () => $('#examDialog').showModal()));
 $$('[data-close]').forEach((button) => button.addEventListener('click', () => document.getElementById(button.dataset.close).close()));
