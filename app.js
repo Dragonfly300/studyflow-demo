@@ -1,8 +1,10 @@
 'use strict';
 
-// StudyFlow 2.0 — no account, no payment, local-first demo.
+// StudyFlow 3.0 — local-first with optional Supabase account sync.
 // Keep the v1 storage key so existing demo data is preserved during the upgrade.
 const STORAGE_KEY = 'studyflow-demo-v1';
+let activeStorageKey = STORAGE_KEY;
+const ACCOUNT_STORAGE_PREFIX = 'studyflow-account-v3:';
 const THEME_KEY = 'studyflow-theme-v2';
 const REMINDER_KEY = 'studyflow-reminders-v2';
 const REMINDER_LOG_KEY = 'studyflow-reminder-log-v2';
@@ -23,18 +25,8 @@ function dateAfter(days) {
   return local.toISOString().slice(0, 10);
 }
 function defaultData() {
-  return {
-    version: 2,
-    tasks: [
-      { id: makeId(), title: 'Relire le cours de biologie', subject: 'Biologie', date: todayISO(), priority: 'Normale', duration: 30, done: false, completedAt: null },
-      { id: makeId(), title: 'Faire les exercices de mathématiques', subject: 'Mathématiques', date: todayISO(), priority: 'Haute', duration: 45, done: false, completedAt: null },
-      { id: makeId(), title: 'Préparer une fiche de vocabulaire', subject: 'Anglais', date: '', priority: 'Basse', duration: 20, done: true, completedAt: null }
-    ],
-    exams: [
-      { id: makeId(), subject: 'Histoire', date: dateAfter(8), notes: 'Réviser les chapitres 2 et 3.' },
-      { id: makeId(), subject: 'Mathématiques', date: dateAfter(15), notes: 'Revoir les exercices.' }
-    ]
-  };
+  // Fresh installations start empty. Existing V1/V2 data remains in the legacy storage key.
+  return { version: 3, tasks: [], exams: [] };
 }
 function normalizeData(value) {
   if (!value || !Array.isArray(value.tasks) || !Array.isArray(value.exams)) throw new Error('Le fichier ne contient pas de tâches et d’examens valides.');
@@ -64,7 +56,7 @@ function normalizeData(value) {
 }
 function loadData() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(activeStorageKey);
     if (!raw) return defaultData();
     const parsed = normalizeData(JSON.parse(raw));
     // Migration is intentionally non-destructive: existing v1 tasks and exams are retained.
@@ -89,10 +81,13 @@ function showToast(message) {
 }
 function saveData(showStatus = true) {
   try {
-    data.version = 2;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    data.version = 3;
+    const savedAt = new Date().toISOString();
+    localStorage.setItem(activeStorageKey, JSON.stringify(data));
+    localStorage.setItem(`${activeStorageKey}:updatedAt`, savedAt);
     const status = $('#saveStatus');
-    if (status && showStatus) status.textContent = `Dernière sauvegarde locale : ${new Intl.DateTimeFormat('fr-CH', { hour: '2-digit', minute: '2-digit' }).format(new Date())}`;
+    if (status && showStatus) status.textContent = `Dernière sauvegarde sur cet appareil : ${new Intl.DateTimeFormat('fr-CH', { hour: '2-digit', minute: '2-digit' }).format(new Date())}`;
+    if (typeof scheduleCloudSave === 'function') scheduleCloudSave();
   } catch (error) {
     console.warn('Sauvegarde locale impossible :', error);
     showToast('Sauvegarde impossible. Exporte tes données et vérifie le stockage du navigateur.');
@@ -267,7 +262,7 @@ function downloadJSON(object, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function exportBackup() {
-  downloadJSON({ app: 'StudyFlow', version: 2, exportedAt: new Date().toISOString(), tasks: data.tasks, exams: data.exams }, 'studyflow-sauvegarde.json');
+  downloadJSON({ app: 'StudyFlow', version: 3, exportedAt: new Date().toISOString(), tasks: data.tasks, exams: data.exams }, 'studyflow-sauvegarde.json');
   showToast('Sauvegarde téléchargée. Garde-la dans un endroit sûr.');
 }
 $('#exportData').addEventListener('click', exportBackup);
@@ -288,7 +283,7 @@ $('#backupImport').addEventListener('change', async (event) => {
 });
 $('#resetData').addEventListener('click', () => {
   if (!confirm('Effacer toutes les tâches et tous les examens de cette démo sur cet appareil ? Cette action ne peut pas être annulée.')) return;
-  data = { version: 2, tasks: [], exams: [] }; saveData(); renderAll(); showToast('Données réinitialisées.');
+  data = { version: 3, tasks: [], exams: [] }; saveData(); renderAll(); showToast('Données réinitialisées.');
 });
 
 // Optional browser notifications. They are checked while the app is open; there is no remote push server.
@@ -431,3 +426,350 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 } else {
   checkReminders();
 }
+
+
+// ------------------------------------------------------------
+// StudyFlow 3.0 — Supabase Auth + per-user cloud backup.
+// Only a publishable key is used in the browser. RLS protects the table.
+// ------------------------------------------------------------
+const CLOUD_TABLE = 'studyflow_user_data';
+const CLOUD_POLL_MS = 30000;
+let cloudClient = null;
+let currentUser = null;
+let cloudReady = false;
+let cloudDirty = false;
+let cloudBusy = false;
+let cloudSaveTimer = null;
+let cloudPollTimer = null;
+let lastCloudUpdatedAt = null;
+let localRevision = 0;
+let activatingUserId = null;
+window.STUDYFLOW_CLOUD_MODULE_READY = true;
+
+function userStorageKey(userId) {
+  return `${ACCOUNT_STORAGE_PREFIX}${userId}`;
+}
+function setAuthMessage(message, isError = false) {
+  const el = $('#authMessage');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.toggle('error-text', Boolean(isError));
+}
+function setCloudStatus(message, state = 'neutral') {
+  const el = $('#cloudStatus');
+  if (!el) return;
+  el.textContent = message;
+  el.dataset.state = state;
+}
+function updateAuthUI() {
+  const signedOut = $('#signedOutPanel');
+  const signedIn = $('#signedInPanel');
+  const email = $('#signedInEmail');
+  const configured = Boolean(cloudClient);
+  if (signedOut) signedOut.hidden = Boolean(currentUser);
+  if (signedIn) signedIn.hidden = !currentUser;
+  if (email) email.textContent = currentUser?.email || '';
+  ['signInButton', 'signUpButton'].forEach((id) => {
+    const button = $(`#${id}`);
+    if (button) button.disabled = !configured || Boolean(currentUser);
+  });
+  ['signOutButton', 'syncNowButton'].forEach((id) => {
+    const button = $(`#${id}`);
+    if (button) button.disabled = !currentUser;
+  });
+  if (!configured) {
+    setCloudStatus('Configuration Supabase manquante : complète supabase-config.js.', 'warning');
+  } else if (!currentUser) {
+    setCloudStatus('Non connecté — les données sont enregistrées sur cet appareil.', 'neutral');
+  } else if (cloudReady && !cloudDirty) {
+    setCloudStatus('Compte connecté · données synchronisées.', 'success');
+  } else if (cloudReady && cloudDirty) {
+    setCloudStatus('Synchronisation en attente…', 'warning');
+  } else {
+    setCloudStatus('Connexion au compte…', 'neutral');
+  }
+}
+function isCloudConfigReady() {
+  const cfg = window.STUDYFLOW_SUPABASE_CONFIG || {};
+  const url = typeof cfg.url === 'string' ? cfg.url.trim() : '';
+  const key = typeof cfg.publishableKey === 'string' ? cfg.publishableKey.trim() : '';
+  if (!url || !key || url.includes('COLLER_ICI') || key.includes('COLLER_ICI')) return false;
+  try { return new URL(url).protocol === 'https:'; } catch { return false; }
+}
+function mergeData(primary, secondary) {
+  const mergeById = (first, second) => {
+    const map = new Map();
+    [...(second || []), ...(first || [])].forEach((item) => map.set(item.id, item));
+    return [...map.values()];
+  };
+  return normalizeData({ version: 3, tasks: mergeById(primary.tasks, secondary.tasks), exams: mergeById(primary.exams, secondary.exams) });
+}
+function readStoredData(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? normalizeData(JSON.parse(raw)) : null;
+  } catch (error) {
+    console.warn(`Données locales illisibles (${key})`, error);
+    return null;
+  }
+}
+function writeStoredData(key, value, updatedAt = new Date().toISOString()) {
+  localStorage.setItem(key, JSON.stringify(value));
+  localStorage.setItem(`${key}:updatedAt`, updatedAt);
+}
+
+function scheduleCloudSave() {
+  if (!window.STUDYFLOW_CLOUD_MODULE_READY) return;
+  localRevision += 1;
+  if (!currentUser || !cloudReady || !cloudClient) return;
+  cloudDirty = true;
+  updateAuthUI();
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = setTimeout(() => syncToCloud(), 900);
+}
+
+async function syncToCloud() {
+  if (!cloudClient || !currentUser || !cloudReady || cloudBusy || !cloudDirty) return;
+  cloudBusy = true;
+  const userId = currentUser.id;
+  const revision = localRevision;
+  const snapshot = normalizeData(data);
+  const updatedAt = new Date().toISOString();
+  try {
+    const { error } = await cloudClient
+      .from(CLOUD_TABLE)
+      .upsert({ user_id: userId, payload: snapshot, updated_at: updatedAt }, { onConflict: 'user_id' });
+    if (error) throw error;
+    if (currentUser?.id === userId) {
+      lastCloudUpdatedAt = updatedAt;
+      localStorage.setItem(`${activeStorageKey}:updatedAt`, updatedAt);
+      if (localRevision === revision) {
+        cloudDirty = false;
+        setCloudStatus('Compte connecté · données synchronisées.', 'success');
+        setAuthMessage('Tes données sont enregistrées sur cet appareil et dans ton compte cloud.');
+      }
+    }
+  } catch (error) {
+    console.error('StudyFlow cloud sync failed:', error);
+    if (currentUser?.id === userId) {
+      setCloudStatus('Synchronisation impossible. Tes données restent sauvegardées localement.', 'error');
+      setAuthMessage(`Erreur de synchronisation : ${error.message || 'vérifie Supabase et les règles RLS.'}`, true);
+    }
+  } finally {
+    cloudBusy = false;
+    if (currentUser?.id === userId && cloudDirty && localRevision !== revision) {
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(() => syncToCloud(), 500);
+    }
+  }
+}
+
+async function refreshFromCloud() {
+  if (!cloudClient || !currentUser || !cloudReady || cloudDirty || cloudBusy || document.hidden) return;
+  const userId = currentUser.id;
+  try {
+    const { data: row, error } = await cloudClient
+      .from(CLOUD_TABLE)
+      .select('payload, updated_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!row || currentUser?.id !== userId) return;
+    if (!lastCloudUpdatedAt || new Date(row.updated_at).getTime() > new Date(lastCloudUpdatedAt).getTime()) {
+      data = normalizeData(row.payload);
+      writeStoredData(activeStorageKey, data, row.updated_at);
+      lastCloudUpdatedAt = row.updated_at;
+      renderAll();
+      setCloudStatus('Données mises à jour depuis le cloud.', 'success');
+    }
+  } catch (error) {
+    console.warn('StudyFlow cloud refresh failed:', error);
+    setCloudStatus('Impossible de vérifier les changements cloud. Les données locales restent disponibles.', 'warning');
+  }
+}
+
+async function activateSession(session) {
+  const user = session?.user || null;
+  if (!user) {
+    if (currentUser) {
+      clearTimeout(cloudSaveTimer);
+      currentUser = null;
+      cloudReady = false;
+      cloudDirty = false;
+      lastCloudUpdatedAt = null;
+      activeStorageKey = STORAGE_KEY;
+      data = loadData();
+      renderAll();
+    }
+    updateAuthUI();
+    return;
+  }
+  if ((currentUser?.id === user.id && cloudReady) || activatingUserId === user.id) return;
+  activatingUserId = user.id;
+  currentUser = user;
+  cloudReady = false;
+  cloudDirty = false;
+  updateAuthUI();
+  const accountKey = userStorageKey(user.id);
+  const guestRaw = localStorage.getItem(STORAGE_KEY);
+  const guestData = guestRaw ? (readStoredData(STORAGE_KEY) || normalizeData(data)) : null;
+  const accountData = readStoredData(accountKey);
+  const accountUpdatedAt = localStorage.getItem(`${accountKey}:updatedAt`);
+  let usedGuestData = false;
+  try {
+    const { data: remote, error } = await cloudClient
+      .from(CLOUD_TABLE)
+      .select('payload, updated_at')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (error) throw error;
+
+    if (remote) {
+      const cloudData = normalizeData(remote.payload);
+      const remoteTime = new Date(remote.updated_at).getTime();
+      const localTime = accountUpdatedAt ? new Date(accountUpdatedAt).getTime() : 0;
+      if (accountData && localTime > remoteTime) {
+        data = accountData;
+      } else {
+        data = cloudData;
+      }
+      // First login on this device: preserve the existing V2 guest data by merging it once.
+      if (!accountData && guestData) {
+        data = mergeData(data, guestData);
+        usedGuestData = true;
+      }
+      lastCloudUpdatedAt = remote.updated_at;
+      cloudReady = true;
+      activeStorageKey = accountKey;
+      writeStoredData(accountKey, data, accountUpdatedAt && localTime > remoteTime ? accountUpdatedAt : remote.updated_at);
+      renderAll();
+      if ((accountData && localTime > remoteTime) || usedGuestData) {
+        cloudDirty = true;
+        await syncToCloud();
+      }
+    } else {
+      // New cloud account: migrate this device's existing data, or start empty.
+      data = accountData || guestData || defaultData();
+      usedGuestData = !accountData && Boolean(guestData);
+      activeStorageKey = accountKey;
+      cloudReady = true;
+      writeStoredData(accountKey, data);
+      cloudDirty = true;
+      await syncToCloud();
+      renderAll();
+    }
+    if (usedGuestData && !cloudDirty) {
+      // The guest data is now represented in this user's account-specific cache and cloud row.
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(`${STORAGE_KEY}:updatedAt`);
+    }
+    setAuthMessage('Connexion réussie. Les données de ce compte sont synchronisées avec Supabase.');
+  } catch (error) {
+    console.error('StudyFlow session initialization failed:', error);
+    activeStorageKey = accountKey;
+    data = accountData || guestData || defaultData();
+    writeStoredData(accountKey, data);
+    cloudReady = false;
+    setCloudStatus('Compte connecté, mais synchronisation indisponible.', 'error');
+    setAuthMessage(`Connexion au cloud impossible : ${error.message || 'vérifie la table et les politiques RLS.'} Tes données locales ne sont pas supprimées.`, true);
+    renderAll();
+  } finally {
+    activatingUserId = null;
+    updateAuthUI();
+  }
+}
+
+async function signUpWithEmail() {
+  if (!cloudClient) return showToast('Complète d’abord supabase-config.js.');
+  const email = $('#authEmail').value.trim();
+  const password = $('#authPassword').value;
+  if (!email || !$('#authEmail').checkValidity()) return setAuthMessage('Entre une adresse e-mail valide.', true);
+  if (password.length < 8) return setAuthMessage('Choisis un mot de passe d’au moins 8 caractères.', true);
+  const button = $('#signUpButton'); button.disabled = true;
+  setAuthMessage('Création du compte…');
+  try {
+    const { data: result, error } = await cloudClient.auth.signUp({
+      email, password,
+      options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
+    });
+    if (error) throw error;
+    if (result.session) {
+      setAuthMessage('Compte créé et connecté.');
+      showToast('Bienvenue sur StudyFlow !');
+    } else {
+      setAuthMessage('Compte créé. Ouvre l’e-mail de confirmation envoyé par Supabase, puis reviens sur StudyFlow pour te connecter.');
+      showToast('Vérifie ta boîte e-mail pour confirmer ton adresse.');
+    }
+  } catch (error) {
+    setAuthMessage(`Inscription impossible : ${error.message || 'erreur inconnue'}`, true);
+  } finally { button.disabled = false; updateAuthUI(); }
+}
+async function signInWithEmail() {
+  if (!cloudClient) return showToast('Complète d’abord supabase-config.js.');
+  const email = $('#authEmail').value.trim();
+  const password = $('#authPassword').value;
+  if (!email || !$('#authEmail').checkValidity() || !password) return setAuthMessage('Entre ton adresse e-mail et ton mot de passe.', true);
+  const button = $('#signInButton'); button.disabled = true;
+  setAuthMessage('Connexion…');
+  try {
+    const { error } = await cloudClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    setAuthMessage('Connexion en cours : récupération de tes données…');
+  } catch (error) {
+    setAuthMessage(`Connexion impossible : ${error.message || 'vérifie tes identifiants.'}`, true);
+  } finally { button.disabled = false; updateAuthUI(); }
+}
+async function signOutStudyFlow() {
+  if (!cloudClient || !currentUser) return;
+  if (cloudDirty) await syncToCloud();
+  const { error } = await cloudClient.auth.signOut();
+  if (error) {
+    setAuthMessage(`Déconnexion impossible : ${error.message}`, true);
+    return;
+  }
+  showToast('Déconnexion effectuée.');
+}
+
+function initializeCloudAuth() {
+  if (!isCloudConfigReady()) {
+    updateAuthUI();
+    setAuthMessage('Pour activer les comptes, renseigne le Project URL et la Publishable key dans supabase-config.js.');
+    return;
+  }
+  if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+    setCloudStatus('La bibliothèque Supabase n’a pas pu être chargée.', 'error');
+    setAuthMessage('Vérifie ta connexion Internet et recharge StudyFlow.', true);
+    return;
+  }
+  const cfg = window.STUDYFLOW_SUPABASE_CONFIG;
+  cloudClient = window.supabase.createClient(cfg.url.trim(), cfg.publishableKey.trim(), {
+    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+  });
+  cloudClient.auth.onAuthStateChange((_event, session) => {
+    // Avoid awaiting Supabase calls inside its auth callback.
+    setTimeout(() => activateSession(session), 0);
+  });
+  cloudClient.auth.getSession().then(({ data: result, error }) => {
+    if (error) throw error;
+    return activateSession(result.session);
+  }).catch((error) => {
+    console.error('Supabase session check failed:', error);
+    setCloudStatus('Impossible de vérifier la session Supabase.', 'error');
+    setAuthMessage(error.message || 'Vérifie la configuration Supabase.', true);
+  });
+  if (cloudPollTimer) clearInterval(cloudPollTimer);
+  cloudPollTimer = setInterval(refreshFromCloud, CLOUD_POLL_MS);
+  window.addEventListener('focus', refreshFromCloud);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshFromCloud(); });
+}
+
+$('#signUpButton').addEventListener('click', signUpWithEmail);
+$('#signInButton').addEventListener('click', signInWithEmail);
+$('#signOutButton').addEventListener('click', signOutStudyFlow);
+$('#syncNowButton').addEventListener('click', async () => {
+  if (!currentUser || !cloudReady) return;
+  if (cloudDirty) await syncToCloud();
+  else await refreshFromCloud();
+  showToast('Vérification de la synchronisation terminée.');
+});
+initializeCloudAuth();

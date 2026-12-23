@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#7566b8">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="StudyFlow 2.0 — organise tes tâches, tes examens et tes séances de concentration.">
-  <title>StudyFlow 2.0 — Organisateur d’études</title>
+  <meta name="description" content="StudyFlow 3.0 — organise tes tâches, tes examens et synchronise tes données.">
+  <title>StudyFlow 3.0 — Organisateur d’études</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -27,8 +27,8 @@
         <button class="nav-item" data-view="parametres"><span>⚙</span>Paramètres</button>
       </nav>
       <div class="sidebar-bottom">
-        <div class="demo-note"><span class="dot"></span><span>Version bêta 2.0</span></div>
-        <p>Tes données restent sur cet appareil. Aucun compte ni paiement n’est nécessaire.</p>
+        <div class="demo-note"><span class="dot"></span><span>Version bêta 3.0</span></div>
+        <p>Connecte-toi pour synchroniser tes tâches et examens sur tes appareils. Aucun paiement n’est activé.</p>
       </div>
     </aside>
 
@@ -90,6 +90,22 @@
       <section class="view" id="view-parametres">
         <div class="page-heading"><div><p class="eyebrow">TON ESPACE, TES RÈGLES</p><h1>Paramètres</h1><p class="subtitle">Personnalise StudyFlow et garde une copie de tes données.</p></div></div>
         <div class="settings-grid">
+          <article class="panel settings-card account-card">
+            <div class="settings-icon">◎</div>
+            <div><h2>Mon compte StudyFlow</h2><p>Crée un compte ou connecte-toi pour sauvegarder tes tâches et examens dans le cloud et les retrouver sur tes appareils.</p></div>
+            <div id="cloudStatus" class="cloud-status" role="status" aria-live="polite">Vérification de la configuration…</div>
+            <div id="signedOutPanel" class="auth-panel">
+              <div class="auth-field"><label for="authEmail">Adresse e-mail</label><input id="authEmail" type="email" autocomplete="email" maxlength="254" placeholder="toi@exemple.com" required></div>
+              <div class="auth-field"><label for="authPassword">Mot de passe</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" maxlength="72" placeholder="8 caractères minimum" required></div>
+              <div class="auth-actions"><button class="primary-button" id="signInButton" type="button">Se connecter</button><button class="secondary-button" id="signUpButton" type="button">Créer un compte</button></div>
+              <p class="auth-help">Après l’inscription, vérifie ta boîte e-mail pour confirmer ton adresse. Utilise un mot de passe unique.</p>
+            </div>
+            <div id="signedInPanel" class="auth-panel" hidden>
+              <p class="signed-in-label">Connecté en tant que <strong id="signedInEmail"></strong></p>
+              <div class="auth-actions"><button class="secondary-button" id="syncNowButton" type="button">Synchroniser maintenant</button><button class="secondary-button" id="signOutButton" type="button">Se déconnecter</button></div>
+            </div>
+            <p id="authMessage" class="auth-help" aria-live="polite">Tes données restent sur cet appareil tant que tu n’es pas connecté.</p>
+          </article>
           <article class="panel settings-card">
             <div class="settings-icon">◐</div><div><h2>Apparence</h2><p>Choisis le thème qui te convient. Il sera mémorisé sur cet appareil.</p></div>
             <div class="setting-control"><label for="themeSelect">Thème</label><select id="themeSelect"><option value="light">Clair</option><option value="dark">Sombre</option><option value="system">Comme l’appareil</option></select></div>
@@ -104,13 +120,13 @@
             <small class="save-status" id="saveStatus">Sauvegarde locale activée sur cet appareil.</small>
           </article>
           <article class="panel settings-card privacy-card">
-            <div class="settings-icon">♧</div><div><h2>Confidentialité</h2><p>StudyFlow 2.0 ne crée pas de compte et n’envoie pas tes tâches à un serveur. Les données restent dans le stockage local de ton navigateur. Effacer les données du navigateur peut les supprimer : exporte régulièrement une sauvegarde.</p></div>
+            <div class="settings-icon">♧</div><div><h2>Confidentialité</h2><p>Lorsque tu es connecté, tes tâches et examens sont synchronisés avec ton compte Supabase. Sans connexion, les données restent localement sur cet appareil. Exporte régulièrement une sauvegarde. Ne partage jamais ton mot de passe.</p></div>
           </article>
         </div>
       </section>
 
 
-      <footer class="footer"><span>StudyFlow 2.0 · Version bêta</span><button id="exportData" class="text-button">Exporter mes données</button><button id="resetData" class="text-button danger-text">Réinitialiser la démo</button></footer>
+      <footer class="footer"><span>StudyFlow 3.0 · Version bêta</span><button id="exportData" class="text-button">Exporter mes données</button><button id="resetData" class="text-button danger-text">Réinitialiser la démo</button></footer>
     </main>
   </div>
 
@@ -142,6 +158,8 @@
     </form>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase-config.js"></script>
   <script src="./app.js" defer></script>
 </body>
 </html>
